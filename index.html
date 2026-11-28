@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aura &amp; Esencia | Gestión de Clientes</title>
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+    <!-- Encabezado principal del sistema -->
+    <header class="encabezado">
+        <div class="contenedor encabezado-contenido">
+            <div class="marca">
+                <div class="marca-icono" aria-hidden="true">✿</div>
+                <div>
+                    <p class="marca-subtitulo">Centro de Belleza y Bienestar</p>
+                    <h1 class="marca-titulo">Aura &amp; Esencia CRM</h1>
+                </div>
+            </div>
+            <div class="resumen-total" aria-live="polite">
+                <span class="resumen-etiqueta">Clientes registrados</span>
+                <strong id="contador-total" class="resumen-numero">0</strong>
+            </div>
+        </div>
+    </header>
+
+    <!-- Contenido principal -->
+    <main class="contenedor principal">
+        <!-- Banner dinámico para mensajes de éxito o error después de cada operación -->
+        <div id="alerta-global" class="alerta oculto" role="alert" aria-live="assertive">
+            <span id="alerta-icono" class="alerta-icono" aria-hidden="true"></span>
+            <p id="alerta-mensaje" class="alerta-mensaje"></p>
+            <button type="button" id="btn-cerrar-alerta" class="alerta-cerrar" aria-label="Cerrar aviso">&times;</button>
+        </div>
+
+        <div class="rejilla-principal">
+            <!-- Columna izquierda: Formulario de registro y edición -->
+            <section class="tarjeta tarjeta-formulario" aria-labelledby="titulo-formulario">
+                <div class="tarjeta-cabecera">
+                    <h2 id="titulo-formulario">Registrar nuevo cliente</h2>
+                    <span id="badge-modo" class="badge-modo oculto">Modo edición</span>
+                </div>
+                <p class="tarjeta-descripcion">
+                    Completa los datos para mantener actualizada tu agenda de clientes.
+                </p>
+
+                <!-- novalidate permite controlar la validación desde JavaScript con mensajes claros -->
+                <form id="formulario-cliente" novalidate>
+                    <!-- Campo oculto que guarda el ID únicamente cuando estamos editando -->
+                    <input type="hidden" id="cliente-id" name="id" value="">
+
+                    <div class="grupo-campo">
+                        <label for="nombre_completo">
+                            Nombre completo <span class="requerido">*</span>
+                        </label>
+                        <input
+                            type="text"
+                            id="nombre_completo"
+                            name="nombre_completo"
+                            placeholder="Ej. Camila Restrepo Morales"
+                            maxlength="100"
+                            autocomplete="name"
+                            required
+                        >
+                        <span class="ayuda-campo">Entre 3 y 100 caracteres.</span>
+                        <span id="error-nombre_completo" class="error-campo" aria-live="polite"></span>
+                    </div>
+
+                    <div class="grupo-campo">
+                        <label for="telefono">
+                            Teléfono <span class="requerido">*</span>
+                        </label>
+                        <input
+                            type="tel"
+                            id="telefono"
+                            name="telefono"
+                            inputmode="numeric"
+                            placeholder="Ej. 3104567890"
+                            maxlength="15"
+                            autocomplete="tel"
+                            required
+                        >
+                        <span class="ayuda-campo">Solo números, entre 7 y 15 dígitos.</span>
+                        <span id="error-telefono" class="error-campo" aria-live="polite"></span>
+                    </div>
+
+                    <div class="grupo-campo">
+                        <label for="correo">
+                            Correo electrónico <span class="requerido">*</span>
+                        </label>
+                        <input
+                            type="email"
+                            id="correo"
+                            name="correo"
+                            placeholder="Ej. camila@ejemplo.com"
+                            maxlength="150"
+                            autocomplete="email"
+                            required
+                        >
+                        <span class="ayuda-campo">Debe ser único por cliente.</span>
+                        <span id="error-correo" class="error-campo" aria-live="polite"></span>
+                    </div>
+
+                    <div class="acciones-formulario">
+                        <button type="submit" id="btn-guardar" class="btn btn-primario">
+                            Registrar cliente
+                        </button>
+                        <button type="button" id="btn-cancelar-edicion" class="btn btn-secundario oculto">
+                            Cancelar edición
+                        </button>
+                        <button type="button" id="btn-limpiar" class="btn btn-fantasma">
+                            Limpiar
+                        </button>
+                    </div>
+                </form>
+            </section>
+
+            <!-- Columna derecha: Buscador y listado de clientes -->
+            <section class="tarjeta tarjeta-listado" aria-labelledby="titulo-listado">
+                <div class="listado-cabecera">
+                    <div>
+                        <h2 id="titulo-listado">Directorio de clientes</h2>
+                        <p id="subtitulo-listado" class="tarjeta-descripcion">
+                            Mostrando todos los clientes registrados.
+                        </p>
+                    </div>
+
+                    <!-- Buscador por nombre, teléfono o correo -->
+                    <div class="buscador-contenedor">
+                        <label for="buscador" class="solo-lectura">Buscar cliente</label>
+                        <input
+                            type="search"
+                            id="buscador"
+                            class="buscador-input"
+                            placeholder="Buscar por nombre, teléfono o correo..."
+                            autocomplete="off"
+                        >
+                        <button type="button" id="btn-limpiar-busqueda" class="btn btn-fantasma btn-pequeno oculto">
+                            Limpiar
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Estado de carga -->
+                <div id="estado-carga" class="estado-vacio oculto">
+                    <p>Cargando clientes...</p>
+                </div>
+
+                <!-- Estado vacío (sin resultados) -->
+                <div id="estado-vacio" class="estado-vacio oculto">
+                    <p id="texto-estado-vacio">Aún no hay clientes registrados.</p>
+                </div>
+
+                <!-- Tabla en escritorio / Tarjetas automáticas en móvil -->
+                <div class="tabla-contenedor" id="tabla-contenedor">
+                    <table class="tabla-clientes">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Nombre completo</th>
+                                <th>Teléfono</th>
+                                <th>Correo electrónico</th>
+                                <th>Fecha de registro</th>
+                                <th class="columna-acciones">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cuerpo-tabla">
+                            <!-- Las filas se generan dinámicamente desde js/app.js -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- Modal de confirmación antes de eliminar un cliente -->
+    <div id="modal-eliminar" class="modal-fondo oculto" role="dialog" aria-modal="true" aria-labelledby="modal-titulo">
+        <div class="modal-caja">
+            <div class="modal-icono" aria-hidden="true">!</div>
+            <h3 id="modal-titulo">¿Eliminar cliente?</h3>
+            <p class="modal-texto">
+                Estás a punto de eliminar a <strong id="modal-nombre-cliente"></strong>
+                (<span id="modal-correo-cliente"></span>). Esta acción no se puede deshacer.
+            </p>
+            <div class="modal-acciones">
+                <button type="button" id="btn-modal-cancelar" class="btn btn-secundario">
+                    Cancelar
+                </button>
+                <button type="button" id="btn-modal-confirmar" class="btn btn-peligro">
+                    Sí, eliminar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <footer class="pie-pagina">
+        <div class="contenedor">
+            <p>Aura &amp; Esencia CRM &mdash; Sistema educativo Full Stack (HTML, CSS, JS, PHP PDO y MySQL)</p>
+        </div>
+    </footer>
+
+    <script src="js/app.js"></script>
+</body>
+</html>
