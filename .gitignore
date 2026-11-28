@@ -1,12 +1,10 @@
-# Archivos del sistema operativo
+# Archivos de sistema
 .DS_Store
 Thumbs.db
-desktop.ini
-
-# Carpetas de editores e IDEs
-.vscode/
-.idea/
 
 # Logs y archivos temporales
 *.log
 *.tmp
+
+# Variables de entorno locales si se agregan en el futuro
+.env
