@@ -1,10 +1,19 @@
-# Archivos de sistema
-.DS_Store
+# ============================================
+# .gitignore para Belleza & Bienestar CRM
+# ============================================
+
+# Archivos del sistema operativo
 Thumbs.db
+Desktop.ini
+.DS_Store
 
-# Logs y archivos temporales
-*.log
-*.tmp
+# Editores e IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
 
-# Variables de entorno locales si se agregan en el futuro
-.env
+# Nada más que ignorar: este proyecto no tiene
+# dependencias externas, node_modules ni builds.
+# Todos los archivos del proyecto deben subirse.

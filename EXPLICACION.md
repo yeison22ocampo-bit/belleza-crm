@@ -1,121 +1,153 @@
-# Explicación Técnica y Didáctica del Proyecto
+# EXPLICACION - Belleza CRM
 
-Esta guía explica **qué hace cada archivo** y **cómo viajan los datos desde que haces clic en la pantalla hasta que se guardan o consultan en MySQL**.
+Este documento explica qué hace cada archivo y cómo funciona cada operación CRUD, siguiendo el recorrido completo:
+
+**acción del usuario → JavaScript → petición al backend → consulta SQL → respuesta → actualización de la pantalla**
 
 ---
 
-## 1. ¿Qué hace cada archivo?
-
-### `sql/database.sql`
-Es el plano inicial de la base de datos:
-- Crea la base de datos `belleza_crm` usando `utf8mb4` para aceptar tildes, eñes y caracteres especiales sin errores.
-- Crea la tabla `clientes` con:
-  - `id`: número entero autoincremental y clave primaria (`PRIMARY KEY`).
-  - `nombre_completo`: texto de hasta 100 caracteres (`NOT NULL`).
-  - `telefono`: texto de hasta 15 caracteres (`NOT NULL`). Se guarda como `VARCHAR` (texto) y no como número para no perder ceros iniciales si algún teléfono empieza por `0`.
-  - `correo`: texto de hasta 150 caracteres con restricción `UNIQUE KEY`, lo que impide a nivel de base de datos que dos clientes compartan el mismo correo.
-  - `fecha_registro`: fecha y hora que MySQL rellena sola gracias a `DEFAULT CURRENT_TIMESTAMP`.
-- Inserta 5 clientes de ejemplo usando `INSERT IGNORE`.
-
-### `config/database.php`
-Se encarga exclusivamente de **conectar PHP con MySQL** usando **PDO (PHP Data Objects)**.
-- Define las constantes de conexión (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS`, `DB_CHARSET`).
-- La función `obtenerConexion()` devuelve una instancia de `PDO` configurada con tres reglas importantes:
-  1. `ERRMODE_EXCEPTION`: si ocurre un fallo SQL, lanza una excepción para poder atraparla con `try/catch`.
-  2. `DEFAULT_FETCH_MODE => FETCH_ASSOC`: entrega los resultados como arreglos asociativos limpios (`['nombre_completo' => 'Camila...']`).
-  3. `EMULATE_PREPARES => false`: obliga a MySQL a usar **consultas preparadas nativas**, la defensa principal contra inyección SQL.
-
-### `api/clientes.php`
-Es el **cerebro del backend**. Funciona como una **API REST** que siempre recibe y responde **JSON** (no devuelve HTML).
-- Lee el método HTTP de la petición (`GET`, `POST`, `PUT`, `DELETE`).
-- Valida todos los datos en el servidor (`validarCliente()` y `validarId()`), sin confiar en lo que envió el navegador.
-- Ejecuta consultas SQL preparadas mediante PDO.
-- Devuelve el código de estado HTTP correcto según el resultado:
-  - `200 OK`: lectura, actualización o eliminación exitosa.
-  - `201 Created`: nuevo cliente creado correctamente.
-  - `400 Bad Request`: faltan campos o algún dato no cumple las reglas.
-  - `404 Not Found`: el ID que se intentó editar o eliminar no existe en la tabla.
-  - `409 Conflict`: se intentó guardar o editar usando un correo que ya pertenece a otro cliente (error SQL `23000` / `1062`).
-  - `500 Internal Server Error`: fallo inesperado (por ejemplo, MySQL apagado); registra el detalle real en el log del servidor con `error_log()`, pero al usuario solo le muestra un mensaje amigable y seguro.
+## 1. Archivos del proyecto
 
 ### `index.html`
-Es la **estructura visual** de la aplicación:
-- Contiene el encabezado, el contenedor de alertas globales (`#alerta-global`), el formulario de cliente, el buscador, la tabla de clientes y el modal de confirmación para borrar.
-- Usa `novalidate` en el `<form>` para que los errores de validación se muestren de manera uniforme y estética debajo de cada campo, controlados por `js/app.js`.
+Vista única de la aplicación. Contiene:
+- Cabecera con el logo y subtítulo.
+- Área de mensajes (éxito/error) mostrada al usuario.
+- Barra de acciones: buscador de clientes y botón "Nuevo cliente".
+- Formulario oculto para registrar o editar un cliente (campos: nombre, teléfono, correo).
+- Contenedor donde se inyecta la lista de clientes (tabla en desktop, tarjetas en móvil).
+- Pie de página con el año dinámico.
 
-### `css/styles.css`
-Define la **apariencia visual** con tonos suaves (marfil, rosa empolvado y verde salvia) y el comportamiento **responsive**:
-- En pantallas grandes muestra una rejilla de 2 columnas (formulario a la izquierda, tabla a la derecha).
-- En pantallas menores a `720px` (celulares), oculta la cabecera `<thead>` de la tabla y convierte cada fila `<tr>` en una tarjeta individual usando `data-label` en CSS (`td::before { content: attr(data-label); }`).
+Carga los scripts `js/validaciones.js` y `js/app.js` al final.
+
+### `css/style.css`
+Hojas de estilo con diseño moderno y profesional en tonos suaves de belleza y bienestar (violetas y rosas claros).
+- Variables CSS para colores, radios, sombras y transiciones.
+- Diseño responsive: la tabla se convierte en tarjetas apiladas en pantallas menores a 768 px.
+- Estilos para formularios, mensajes, botones, tabla y tarjetas de cliente.
+
+### `js/validaciones.js`
+Contiene las funciones de validación de frontend (JavaScript):
+- `validarCliente(datos)`: valida nombre (3-100 caracteres), teléfono (7-15 dígitos) y correo (formato válido). Devuelve `valido`, `errores` y `porCampo`.
+- `limpiarErrores()`: quita resaltados y mensajes de error de los campos.
+- `mostrarErrores(porCampo)`: muestra el mensaje de error junto a cada campo inválido.
 
 ### `js/app.js`
-Es el **puente interactivo** en el navegador:
-- Escucha clics, envíos de formulario y escritura en el buscador.
-- Valida los datos antes de enviarlos para dar respuesta inmediata al usuario.
-- Usa `fetch()` con `async/await` para comunicarse con `api/clientes.php` sin recargar la página.
-- Construye las filas de la tabla con `document.createElement()` y `textContent` (lo que evita vulnerabilidades XSS si alguien escribe etiquetas HTML en un campo).
+Lógica principal de la aplicación. Gestiona:
+- Carga y renderizado de la lista de clientes (READ).
+- Registro de nuevos clientes (CREATE).
+- Edición de clientes existentes (UPDATE).
+- Eliminación con confirmación (DELETE).
+- Búsqueda por nombre, teléfono o correo.
+- Alternancia entre formulario y lista.
+- Envío de peticiones `fetch` al backend (`api/clientes.php`) y manejo de respuestas JSON.
+
+### `api/clientes.php`
+Endpoint JSON que expone las operaciones CRUD. Recibe peticiones HTTP y responde con códigos de estado adecuados:
+
+| Método | URL | Acción |
+|--------|-----|--------|
+| GET | `api/clientes.php?buscar=texto` | Lista todos los clientes o filtra por búsqueda |
+| POST | `api/clientes.php` | Crea un nuevo cliente |
+| PUT | `api/clientes.php?id=X` | Actualiza el cliente con id X |
+| DELETE | `api/clientes.php?id=X` | Elimina el cliente con id X |
+
+Responde JSON con claves `exito`, `mensaje`, `datos` o `errores`.
+Códigos HTTP: 200 (OK), 201 (creado), 400 (error de validación), 404 (no encontrado), 409 (conflicto/correo duplicado), 500 (error interno).
+
+### `api/conexion.php`
+Establece la conexión PDO a MySQL usando las credenciales de `config/database.php`.
+- Usa `PDO::ERRMODE_EXCEPTION` para capturar errores con `try/catch`.
+- `PDO::ATTR_EMULATE_PREPARES = false` para usar sentencias preparadas nativas (evita inyección SQL).
+- Si falla la conexión, responde JSON con error 500 y un mensaje genérico (sin exponer detalles internos).
+
+### `config/database.php`
+Archivo de configuración con los datos de conexión:
+- `host`: `localhost`
+- `dbname`: `belleza_crm`
+- `username`: `root`
+- `password`: `` (vacío en XAMPP por defecto)
+- `charset`: `utf8mb4`
+
+### `database.sql`
+Script SQL que:
+1. Crea la base de datos `belleza_crm` con codificación `utf8mb4`.
+2. Crea la tabla `clientes` con campos:
+   - `id` (autoincremental, clave primaria)
+   - `nombre_completo` (VARCHAR 100, obligatorio)
+   - `telefono` (VARCHAR 15, obligatorio)
+   - `correo` (VARCHAR 100, obligatorio y UNIQUE)
+   - `fecha_registro` (TIMESTAMP, se genera automáticamente)
+3. Crea un índice para búsquedas rápidas.
+4. Inserta 5 clientes de ejemplo.
 
 ---
 
-## 2. Recorrido completo de cada operación CRUD
+## 2. Recorrido de cada operación CRUD
 
-### A. CREATE (Registrar un cliente)
-1. **Acción del usuario:** El usuario llena Nombre, Teléfono y Correo y pulsa **Registrar cliente**.
-2. **JavaScript (`js/app.js`):**
-   - `manejarEnvioFormulario()` detiene la recarga clásica del navegador con `evento.preventDefault()`.
-   - `validarDatosEnFrontend()` revisa longitud del nombre (3–100), dígitos del teléfono (7–15) y formato de correo. Si algo falla, pinta el error junto al campo y no llama al servidor.
-   - Si todo es válido, envía una petición HTTP `POST` a `api/clientes.php` con los datos en formato JSON.
-3. **Petición al backend (`api/clientes.php`):**
-   - Entra en el `case 'POST'`, lee el JSON con `leerCuerpoJson()` y vuelve a validar con `validarCliente()`.
-4. **Consulta SQL (PDO):**
-   - Ejecuta `INSERT INTO clientes (nombre_completo, telefono, correo) VALUES (:nombre_completo, :telefono, :correo)`.
-   - Si el correo ya existe, MySQL rechaza el `INSERT` por la restricción `UNIQUE` (código `23000`). PHP lo captura en el `catch (PDOException $e)` y responde `409 Conflict`.
-   - Si se inserta bien, obtiene el `id` recién creado con `$pdo->lastInsertId()` y consulta el registro completo.
-5. **Respuesta:** PHP envía código HTTP `201` y JSON `{ "exito": true, "mensaje": "Cliente registrado correctamente.", "cliente": {...} }`.
-6. **Actualización de la pantalla:** `js/app.js` muestra el aviso verde de éxito, limpia el formulario y llama a `cargarClientes()` para refrescar la tabla y el contador.
+### CREATE — Registrar cliente
+
+1. **Usuario:** llena el formulario (nombre, teléfono, correo) y hace clic en "Guardar cliente".
+2. **JavaScript (`app.js`):**
+   - Llama a `validarCliente()` para validar campos en el frontend.
+   - Si hay errores, los muestra junto a cada campo y detiene el envío.
+   - Si es válido, envía `fetch POST` a `api/clientes.php` con los datos en JSON.
+3. **Backend (`clientes.php` → `conexion.php`):**
+   - Recibe el JSON del cuerpo de la petición.
+   - Valida nuevamente en el backend (nunca confía solo en el frontend).
+   - Verifica que el correo no exista ya (restricción `UNIQUE` en BD).
+   - Ejecuta `INSERT INTO clientes ...` con sentencia preparada de PDO.
+4. **Base de datos:** inserta la fila y genera automáticamente `fecha_registro`.
+5. **Respuesta:** PHP devuelve JSON con código 201 y mensaje de éxito.
+6. **Pantalla:** JavaScript muestra un mensaje de éxito, oculta el formulario y recarga la lista de clientes.
+
+### READ — Consultar clientes
+
+1. **Usuario:** abre la página o escribe en el buscador.
+2. **JavaScript (`app.js`):**
+   - Envía `fetch GET` a `api/clientes.php` (con parámetro `buscar` si hay texto).
+3. **Backend:**
+   - Ejecuta `SELECT` con `LIKE` en nombre, teléfono o correo si hay búsqueda; si no, trae todos.
+   - Ordena por `fecha_registro DESC`.
+4. **Base de datos:** devuelve los registros coincidentes.
+5. **Respuesta:** PHP devuelve JSON con la lista de clientes.
+6. **Pantalla:** JavaScript pinta la tabla (desktop) o tarjetas (móvil) con los datos y la fecha formateada.
+
+### UPDATE — Editar cliente
+
+1. **Usuario:** hace clic en "Editar" de un cliente en la lista.
+2. **JavaScript (`app.js`):**
+   - Carga los datos del cliente en el formulario y muestra el formulario en modo edición.
+   - El usuario modifica los campos y hace clic en "Guardar cliente".
+   - Envía `fetch PUT` a `api/clientes.php?id=X` con los nuevos datos en JSON.
+3. **Backend:**
+   - Verifica que el cliente exista (`SELECT` por id).
+   - Valida los datos.
+   - Verifica que el correo no esté duplicado en otro cliente (excluyendo al propio id).
+   - Ejecuta `UPDATE clientes SET ... WHERE id = :id` con sentencia preparada.
+4. **Base de datos:** actualiza la fila correspondiente.
+5. **Respuesta:** PHP devuelve JSON con código 200 y mensaje de éxito.
+6. **Pantalla:** JavaScript muestra mensaje de éxito, oculta el formulario y recarga la lista.
+
+### DELETE — Eliminar cliente
+
+1. **Usuario:** hace clic en "Eliminar" de un cliente.
+2. **JavaScript (`app.js`):**
+   - Muestra una ventana de confirmación (`confirm()`).
+   - Si el usuario acepta, envía `fetch DELETE` a `api/clientes.php?id=X`.
+3. **Backend:**
+   - Verifica que el cliente exista.
+   - Ejecuta `DELETE FROM clientes WHERE id = :id` con sentencia preparada.
+4. **Base de datos:** elimina la fila.
+5. **Respuesta:** PHP devuelve JSON con código 200 y mensaje de éxito.
+6. **Pantalla:** JavaScript muestra mensaje de éxito y recarga la lista sin el cliente eliminado.
 
 ---
 
-### B. READ (Consultar y buscar clientes)
-1. **Acción del usuario:** Al cargar la página por primera vez, o al escribir en el cuadro **Buscar por nombre, teléfono o correo...**.
-2. **JavaScript (`js/app.js`):**
-   - Al escribir en el buscador, espera `250 ms` (técnica *debounce*) para no hacer una petición por cada letra tecleada de golpe, y llama a `cargarClientes(termino)`.
-   - Envía una petición `GET` a `api/clientes.php` (o `api/clientes.php?q=camila` si hay búsqueda).
-3. **Petición al backend (`api/clientes.php`):**
-   - Entra en `case 'GET'` y lee `$_GET['q']`.
-4. **Consulta SQL (PDO):**
-   - Sin búsqueda: `SELECT ... FROM clientes ORDER BY id DESC`.
-   - Con búsqueda: `SELECT ... FROM clientes WHERE nombre_completo LIKE :q_nombre OR telefono LIKE :q_telefono OR correo LIKE :q_correo ORDER BY id DESC` usando `%termino%`.
-5. **Respuesta:** PHP responde código `200` con `{ "exito": true, "clientes": [...], "total": N }`.
-6. **Actualización de la pantalla:** `renderizarTabla()` vacía `<tbody>` y crea una fila (o tarjeta en móvil) por cada cliente recibido, actualizando también el contador superior.
+## 3. Seguridad y buenas prácticas aplicadas
 
----
-
-### C. UPDATE (Editar un cliente)
-1. **Acción del usuario:** Pulsa el botón **Editar** en la fila de un cliente, modifica algún dato y presiona **Actualizar cliente**.
-2. **JavaScript (`js/app.js`):**
-   - Al pulsar **Editar**, `activarModoEdicion(cliente)` rellena el campo oculto `#cliente-id` y los inputs del formulario, y cambia el botón a **Actualizar cliente**.
-   - Al enviar el formulario, al detectar que `#cliente-id` tiene un número, `manejarEnvioFormulario()` envía una petición `PUT` (en lugar de `POST`) con `{ id, nombre_completo, telefono, correo }`.
-3. **Petición al backend (`api/clientes.php`):**
-   - Entra en `case 'PUT'`, valida el `id` con `validarId()` y los campos con `validarCliente()`.
-   - Verifica que el cliente exista en la base de datos; si no existe, responde `404`.
-4. **Consulta SQL (PDO):**
-   - Ejecuta `UPDATE clientes SET nombre_completo = :nombre_completo, telefono = :telefono, correo = :correo WHERE id = :id`.
-   - Si el nuevo correo ya pertenece a otra persona, MySQL lanza error `23000` y PHP responde `409`.
-5. **Respuesta:** PHP responde código `200` con `{ "exito": true, "mensaje": "Datos del cliente actualizados correctamente.", "cliente": {...} }`.
-6. **Actualización de la pantalla:** `js/app.js` muestra el mensaje de éxito, sale del modo edición (`salirModoEdicion()`) y recarga la lista desde el servidor.
-
----
-
-### D. DELETE (Eliminar un cliente)
-1. **Acción del usuario:** Pulsa **Eliminar** en un cliente. Aparece el modal de confirmación; el usuario pulsa **Sí, eliminar**.
-2. **JavaScript (`js/app.js`):**
-   - `abrirModalEliminar(cliente)` guarda el `id` en memoria (`idPendienteEliminar`) y muestra el modal con el nombre y correo del cliente para evitar borrados accidentales.
-   - Al confirmar, `confirmarEliminacion()` envía una petición `DELETE` a `api/clientes.php` con `{ id: idPendienteEliminar }`.
-3. **Petición al backend (`api/clientes.php`):**
-   - Entra en `case 'DELETE'` y valida que el `id` sea un entero positivo.
-4. **Consulta SQL (PDO):**
-   - Ejecuta `DELETE FROM clientes WHERE id = :id`.
-   - Comprueba `$stmt->rowCount()`: si es `0`, significa que ese ID no existía y devuelve `404`.
-5. **Respuesta:** PHP responde código `200` con `{ "exito": true, "mensaje": "Cliente eliminado correctamente." }`.
-6. **Actualización de la pantalla:** `js/app.js` cierra el modal, muestra la alerta verde, limpia el formulario si justo se estaba editando a ese cliente, y recarga la tabla.
+- **Sentencias preparadas con PDO** en todas las consultas SQL (evita inyección SQL).
+- **Validación en frontend y backend:** el frontend da respuesta rápida al usuario; el backend valida de nuevo porque nunca se confía solo en el cliente.
+- **Correo único:** restricción `UNIQUE` en la base de datos y verificación previa en PHP con mensaje claro (código 409).
+- **Manejo de errores con `try/catch`:** los errores internos no se exponen al usuario; se muestra un mensaje genérico.
+- **Códigos HTTP correctos:** 200, 201, 400, 404, 409, 500 según el resultado de la operación.
+- **Escape de HTML:** los datos del backend se escapan antes de insertarse en el DOM para evitar XSS.

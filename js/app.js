@@ -1,567 +1,365 @@
-/**
- * Lógica del Frontend para Aura & Esencia CRM.
- *
- * Responsabilidades:
- * 1. Escuchar las interacciones del usuario (enviar formulario, buscar, editar, eliminar).
- * 2. Validar los campos antes de enviarlos al servidor (feedback inmediato).
- * 3. Comunicarse con la API PHP mediante fetch() usando JSON.
- * 4. Actualizar la pantalla (tabla/tarjetas, contadores y alertas) sin recargar la página.
- */
+/* ============================================================
+   Belleza CRM - Lógica de la aplicación (JavaScript)
+   Recorrido de cada operación CRUD:
+   usuario -> JS -> fetch al backend (API JSON) -> SQL -> respuesta -> pantalla
+   ============================================================ */
 
 'use strict';
 
-// Ruta relativa al endpoint de la API PHP
+import { validarCliente, limpiarErrores, mostrarErrores } from './validaciones.js';
+
+// ----- Constantes y selectores -----
 const API_URL = 'api/clientes.php';
 
-// Referencias a los elementos del DOM que manipularemos
-const formulario = document.getElementById('formulario-cliente');
-const inputId = document.getElementById('cliente-id');
-const inputNombre = document.getElementById('nombre_completo');
-const inputTelefono = document.getElementById('telefono');
-const inputCorreo = document.getElementById('correo');
+const areaMensajes = document.getElementById('area-mensajes');
+const contenedorClientes = document.getElementById('contenedorClientes');
+const textoVacio = document.getElementById('textoVacio');
 
+const formularioSeccion = document.getElementById('formulario-seccion');
+const listaSeccion = document.getElementById('lista-seccion');
 const tituloFormulario = document.getElementById('titulo-formulario');
-const badgeModo = document.getElementById('badge-modo');
-const btnGuardar = document.getElementById('btn-guardar');
-const btnCancelarEdicion = document.getElementById('btn-cancelar-edicion');
-const btnLimpiar = document.getElementById('btn-limpiar');
+const formCliente = document.getElementById('formCliente');
+const clienteId = document.getElementById('clienteId');
 
-const inputBuscador = document.getElementById('buscador');
-const btnLimpiarBusqueda = document.getElementById('btn-limpiar-busqueda');
-const cuerpoTabla = document.getElementById('cuerpo-tabla');
-const tablaContenedor = document.getElementById('tabla-contenedor');
-const estadoCarga = document.getElementById('estado-carga');
-const estadoVacio = document.getElementById('estado-vacio');
-const textoEstadoVacio = document.getElementById('texto-estado-vacio');
-const subtituloListado = document.getElementById('subtitulo-listado');
-const contadorTotal = document.getElementById('contador-total');
+const btnAbrirFormulario = document.getElementById('btnAbrirFormulario');
+const btnCancelar = document.getElementById('btnCancelar');
 
-const alertaGlobal = document.getElementById('alerta-global');
-const alertaIcono = document.getElementById('alerta-icono');
-const alertaMensaje = document.getElementById('alerta-mensaje');
-const btnCerrarAlerta = document.getElementById('btn-cerrar-alerta');
+const inputBuscar = document.getElementById('buscar');
 
-const modalEliminar = document.getElementById('modal-eliminar');
-const modalNombreCliente = document.getElementById('modal-nombre-cliente');
-const modalCorreoCliente = document.getElementById('modal-correo-cliente');
-const btnModalCancelar = document.getElementById('btn-modal-cancelar');
-const btnModalConfirmar = document.getElementById('btn-modal-confirmar');
+// ----- Estado -----
+let modoEdicion = false;
 
-// Estado en memoria de la aplicación
-let listaClientes = [];
-let idPendienteEliminar = null;
-let temporizadorBusqueda = null;
-let temporizadorAlerta = null;
+/* ---------- Utilidades ---------- */
 
-// ============================================================================
-// Inicialización cuando el HTML termina de cargarse
-// ============================================================================
-document.addEventListener('DOMContentLoaded', () => {
+/**
+ * Muestra un mensaje temporal (éxito o error) en la parte superior.
+ */
+function mostrarMensaje(texto, tipo = 'exito') {
+  areaMensajes.innerHTML = '';
+  const div = document.createElement('div');
+  div.className = `mensaje ${tipo}`;
+  div.textContent = texto;
+  areaMensajes.appendChild(div);
+
+  setTimeout(() => {
+    div.style.opacity = '0';
+    setTimeout(() => { areaMensajes.innerHTML = ''; }, 300);
+  }, 4000);
+}
+
+/**
+ * Muestra u oculta el formulario según el modo.
+ */
+function alternarFormulario(mostrar, edicion = false) {
+  modoEdicion = edicion;
+  if (mostrar) {
+    formularioSeccion.classList.remove('formulario-oculto');
+    listaSeccion.classList.add('oculto');
+    tituloFormulario.textContent = edicion ? 'Editar cliente' : 'Registrar cliente';
+    btnAbrirFormulario.textContent = edicion ? 'Volver a la lista' : 'Nuevo cliente';
+    if (!edicion) {
+      formCliente.reset();
+      clienteId.value = '';
+      limpiarErrores();
+    }
+  } else {
+    formularioSeccion.classList.add('formulario-oculto');
+    listaSeccion.classList.remove('oculto');
+    btnAbrirFormulario.textContent = 'Nuevo cliente';
+    formCliente.reset();
+    clienteId.value = '';
+    limpiarErrores();
     cargarClientes();
-    registrarEventos();
-});
-
-/**
- * Conecta todos los eventos de botones, formularios e inputs.
- */
-function registrarEventos() {
-    formulario.addEventListener('submit', manejarEnvioFormulario);
-    btnCancelarEdicion.addEventListener('click', salirModoEdicion);
-    btnLimpiar.addEventListener('click', () => {
-        limpiarFormulario();
-        limpiarErroresCampos();
-    });
-
-    // Validación suave mientras el usuario corrige un campo que tenía error
-    [inputNombre, inputTelefono, inputCorreo].forEach((campo) => {
-        campo.addEventListener('input', () => {
-            limpiarErrorCampo(campo.id);
-        });
-    });
-
-    // Búsqueda con pequeño retraso (debounce) para no saturar al servidor en cada tecla
-    inputBuscador.addEventListener('input', () => {
-        const termino = inputBuscador.value.trim();
-        btnLimpiarBusqueda.classList.toggle('oculto', termino === '');
-
-        clearTimeout(temporizadorBusqueda);
-        temporizadorBusqueda = setTimeout(() => {
-            cargarClientes(termino);
-        }, 250);
-    });
-
-    btnLimpiarBusqueda.addEventListener('click', () => {
-        inputBuscador.value = '';
-        btnLimpiarBusqueda.classList.add('oculto');
-        cargarClientes('');
-        inputBuscador.focus();
-    });
-
-    btnCerrarAlerta.addEventListener('click', ocultarAlerta);
-
-    // Eventos del modal de confirmación para eliminar
-    btnModalCancelar.addEventListener('click', cerrarModalEliminar);
-    btnModalConfirmar.addEventListener('click', confirmarEliminacion);
-
-    // Cerrar el modal si el usuario hace clic en el fondo oscuro
-    modalEliminar.addEventListener('click', (evento) => {
-        if (evento.target === modalEliminar) {
-            cerrarModalEliminar();
-        }
-    });
-
-    // Cerrar el modal al presionar la tecla Escape
-    document.addEventListener('keydown', (evento) => {
-        if (evento.key === 'Escape' && !modalEliminar.classList.contains('oculto')) {
-            cerrarModalEliminar();
-        }
-    });
+  }
 }
 
-// ============================================================================
-// Comunicación con la API (CRUD)
-// ============================================================================
+/* ---------- CRUD ---------- */
 
 /**
- * READ: Obtiene los clientes desde PHP/MySQL, con filtro opcional de búsqueda.
- *
- * @param {string} termino Texto a buscar por nombre, teléfono o correo.
+ * READ: obtiene la lista de clientes desde el backend y la pinta en pantalla.
+ * usuario -> JS (fetch GET) -> backend (SELECT) -> JSON -> pantalla
  */
-async function cargarClientes(termino = '') {
-    mostrarCarga(true);
+async function cargarClientes() {
+  const buscar = inputBuscar ? inputBuscar.value.trim() : '';
+  const url = buscar
+    ? `${API_URL}?buscar=${encodeURIComponent(buscar)}`
+    : API_URL;
 
-    try {
-        const url = termino !== ''
-            ? `${API_URL}?q=${encodeURIComponent(termino)}`
-            : API_URL;
+  try {
+    const respuesta = await fetch(url);
+    const datos = await respuesta.json();
 
-        const respuesta = await fetch(url, {
-            method: 'GET',
-            headers: { Accept: 'application/json' },
-        });
-
-        const datos = await respuesta.json();
-
-        if (!respuesta.ok || !datos.exito) {
-            throw new Error(datos.mensaje || 'No se pudieron cargar los clientes.');
-        }
-
-        listaClientes = Array.isArray(datos.clientes) ? datos.clientes : [];
-        renderizarTabla(listaClientes, termino);
-    } catch (error) {
-        mostrarAlerta('error', error.message || 'Error de conexión al consultar los clientes.');
-        renderizarTabla([], termino);
-    } finally {
-        mostrarCarga(false);
+    if (!datos.exito) {
+      mostrarMensaje(datos.mensaje || 'No se pudo cargar la lista.', 'error');
+      return;
     }
+
+    renderizarClientes(datos.datos || []);
+  } catch (error) {
+    console.error(error);
+    mostrarMensaje('Error de conexión con el servidor.', 'error');
+  }
 }
 
 /**
- * CREATE / UPDATE: Valida el formulario y envía la petición POST o PUT al backend.
- *
- * @param {SubmitEvent} evento Evento de envío del formulario.
+ * Pinta la lista de clientes: tabla en desktop, tarjetas en móvil.
  */
-async function manejarEnvioFormulario(evento) {
-    evento.preventDefault();
-    ocultarAlerta();
+function renderizarClientes(clientes) {
+  contenedorClientes.innerHTML = '';
+  textoVacio.classList.add('oculto');
 
-    const datosFormulario = {
-        nombre_completo: inputNombre.value.trim(),
-        telefono: inputTelefono.value.trim(),
-        correo: inputCorreo.value.trim().toLowerCase(),
-    };
+  if (!clientes || clientes.length === 0) {
+    textoVacio.classList.remove('oculto');
+    return;
+  }
 
-    // 1. Validación en el frontend antes de llamar al servidor
-    const erroresLocales = validarDatosEnFrontend(datosFormulario);
-    if (Object.keys(erroresLocales).length > 0) {
-        mostrarErroresCampos(erroresLocales);
-        mostrarAlerta('error', 'Por favor corrige los campos marcados en rojo.');
-        return;
-    }
+  // Usamos tabla en desktop y tarjetas en móvil (CSS se encarga del cambio visual)
+  const tabla = document.createElement('table');
+  tabla.className = 'tabla-clientes';
+  tabla.setAttribute('role', 'grid');
+  tabla.setAttribute('aria-label', 'Lista de clientes');
 
-    const idEditando = inputId.value.trim();
-    const esEdicion = idEditando !== '';
-    const metodo = esEdicion ? 'PUT' : 'POST';
+  const thead = document.createElement('thead');
+  thead.innerHTML = `
+    <tr>
+      <th scope="col">Nombre</th>
+      <th scope="col">Teléfono</th>
+      <th scope="col">Correo</th>
+      <th scope="col">Fecha registro</th>
+      <th scope="col">Acciones</th>
+    </tr>
+  `;
+  tabla.appendChild(thead);
 
-    if (esEdicion) {
-        datosFormulario.id = Number(idEditando);
-    }
+  const tbody = document.createElement('tbody');
 
-    establecerEstadoGuardando(true, esEdicion);
+  clientes.forEach((c) => {
+    const tr = document.createElement('tr');
 
-    try {
-        const respuesta = await fetch(API_URL, {
-            method: metodo,
-            headers: {
-                'Content-Type': 'application/json',
-                Accept: 'application/json',
-            },
-            body: JSON.stringify(datosFormulario),
-        });
-
-        const resultado = await respuesta.json();
-
-        if (!respuesta.ok || !resultado.exito) {
-            // Si el backend devuelve errores específicos por campo (ej. 400 o 409 correo duplicado)
-            if (resultado.errores && typeof resultado.errores === 'object') {
-                mostrarErroresCampos(resultado.errores);
-            }
-            mostrarAlerta('error', resultado.mensaje || 'No fue posible guardar el cliente.');
-            return;
-        }
-
-        // Operación exitosa (201 Created o 200 OK)
-        mostrarAlerta('exito', resultado.mensaje);
-        salirModoEdicion();
-        await cargarClientes(inputBuscador.value.trim());
-    } catch (error) {
-        mostrarAlerta('error', 'No se pudo conectar con el servidor. Verifica que Apache y MySQL estén activos.');
-    } finally {
-        establecerEstadoGuardando(false, inputId.value.trim() !== '');
-    }
-}
-
-/**
- * DELETE: Ejecuta la eliminación del cliente confirmado en el modal.
- */
-async function confirmarEliminacion() {
-    if (!idPendienteEliminar) {
-        return;
-    }
-
-    btnModalConfirmar.disabled = true;
-    btnModalConfirmar.textContent = 'Eliminando...';
-
-    try {
-        const respuesta = await fetch(API_URL, {
-            method: 'DELETE',
-            headers: {
-                'Content-Type': 'application/json',
-                Accept: 'application/json',
-            },
-            body: JSON.stringify({ id: idPendienteEliminar }),
-        });
-
-        const resultado = await respuesta.json();
-
-        if (!respuesta.ok || !resultado.exito) {
-            mostrarAlerta('error', resultado.mensaje || 'No se pudo eliminar el cliente.');
-            cerrarModalEliminar();
-            return;
-        }
-
-        // Si el cliente eliminado estaba cargado en el formulario de edición, reiniciamos el formulario
-        if (Number(inputId.value) === idPendienteEliminar) {
-            salirModoEdicion();
-        }
-
-        cerrarModalEliminar();
-        mostrarAlerta('exito', resultado.mensaje);
-        await cargarClientes(inputBuscador.value.trim());
-    } catch (error) {
-        cerrarModalEliminar();
-        mostrarAlerta('error', 'Error de red al intentar eliminar el cliente.');
-    } finally {
-        btnModalConfirmar.disabled = false;
-        btnModalConfirmar.textContent = 'Sí, eliminar';
-    }
-}
-
-// ============================================================================
-// Validación en el Frontend
-// ============================================================================
-
-/**
- * Valida las reglas de negocio en JavaScript antes de enviar la petición.
- *
- * @param {{nombre_completo: string, telefono: string, correo: string}} datos
- * @returns {Object.<string, string>} Objeto con mensajes de error por campo.
- */
-function validarDatosEnFrontend(datos) {
-    const errores = {};
-
-    // Nombre completo: obligatorio, 3 a 100 caracteres
-    if (datos.nombre_completo === '') {
-        errores.nombre_completo = 'El nombre completo es obligatorio.';
-    } else if (datos.nombre_completo.length < 3 || datos.nombre_completo.length > 100) {
-        errores.nombre_completo = 'El nombre debe tener entre 3 y 100 caracteres.';
-    }
-
-    // Teléfono: obligatorio, solo dígitos, entre 7 y 15
-    if (datos.telefono === '') {
-        errores.telefono = 'El teléfono es obligatorio.';
-    } else if (!/^\d{7,15}$/.test(datos.telefono)) {
-        errores.telefono = 'El teléfono debe contener solo dígitos (entre 7 y 15 números).';
-    }
-
-    // Correo electrónico: obligatorio y con formato válido
-    const regexCorreo = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (datos.correo === '') {
-        errores.correo = 'El correo electrónico es obligatorio.';
-    } else if (datos.correo.length > 150 || !regexCorreo.test(datos.correo)) {
-        errores.correo = 'Ingresa un correo electrónico válido (ejemplo@dominio.com).';
-    }
-
-    return errores;
-}
-
-/**
- * Muestra los mensajes de error debajo de cada campo correspondiente.
- *
- * @param {Object.<string, string>} errores
- */
-function mostrarErroresCampos(errores) {
-    limpiarErroresCampos();
-
-    Object.entries(errores).forEach(([campo, mensaje]) => {
-        const input = document.getElementById(campo);
-        const spanError = document.getElementById(`error-${campo}`);
-
-        if (input) {
-            input.classList.add('input-invalido');
-        }
-        if (spanError) {
-            spanError.textContent = mensaje;
-        }
+    const fecha = new Date(c.fecha_registro).toLocaleDateString('es-CO', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric'
     });
+
+    tr.innerHTML = `
+      <td data-label="Nombre">${escapeHtml(c.nombre_completo)}</td>
+      <td data-label="Teléfono">${escapeHtml(c.telefono)}</td>
+      <td data-label="Correo">${escapeHtml(c.correo)}</td>
+      <td data-label="Fecha registro">${escapeHtml(fecha)}</td>
+      <td data-label="Acciones">
+        <div class="acciones-tabla">
+          <button class="btn-editar" data-id="${c.id}" aria-label="Editar ${escapeHtml(c.nombre_completo)}">Editar</button>
+          <button class="btn-eliminar" data-id="${c.id}" aria-label="Eliminar ${escapeHtml(c.nombre_completo)}">Eliminar</button>
+        </div>
+      </td>
+    `;
+
+    // Botones de acción dentro de la fila
+    const btnEditar = tr.querySelector('.btn-editar');
+    const btnEliminar = tr.querySelector('.btn-eliminar');
+
+    btnEditar.addEventListener('click', () => cargarClienteParaEdicion(c));
+    btnEliminar.addEventListener('click', () => eliminarCliente(c.id, c.nombre_completo));
+
+    tbody.appendChild(tr);
+  });
+
+  tabla.appendChild(tbody);
+  contenedorClientes.appendChild(tabla);
 }
-
-function limpiarErrorCampo(nombreCampo) {
-    const input = document.getElementById(nombreCampo);
-    const spanError = document.getElementById(`error-${nombreCampo}`);
-
-    if (input) {
-        input.classList.remove('input-invalido');
-    }
-    if (spanError) {
-        spanError.textContent = '';
-    }
-}
-
-function limpiarErroresCampos() {
-    ['nombre_completo', 'telefono', 'correo'].forEach(limpiarErrorCampo);
-}
-
-// ============================================================================
-// Renderizado de la interfaz y actualización del DOM
-// ============================================================================
 
 /**
- * Dibuja las filas de la tabla usando createElement y textContent para evitar XSS.
- *
- * @param {Array} clientes Lista de clientes recibida desde la API.
- * @param {string} termino Término de búsqueda actual.
+ * CREATE: envía los datos al backend para crear un cliente.
+ * usuario -> JS (fetch POST) -> backend (INSERT con PDO preparado) -> JSON -> pantalla
  */
-function renderizarTabla(clientes, termino = '') {
-    cuerpoTabla.innerHTML = '';
+async function crearCliente(datos) {
+  try {
+    const respuesta = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      body: JSON.stringify(datos)
+    });
 
-    // Actualizar contador y subtítulo
-    contadorTotal.textContent = String(clientes.length);
-    if (termino !== '') {
-        subtituloListado.textContent = `Resultados para "${termino}": ${clientes.length} cliente(s).`;
+    const resultado = await respuesta.json();
+
+    if (resultado.exito) {
+      mostrarMensaje(resultado.mensaje || 'Cliente registrado.');
+      alternarFormulario(false);
+      return true;
+    }
+
+    // Errores de validación del backend (400) o duplicado (409)
+    if (resultado.errores) {
+      mostrarErrores(resultado.errores.porCampo || {});
+      if (resultado.errores.length) {
+        mostrarMensaje(resultado.errores[0], 'error');
+      }
+      return false;
+    }
+
+    mostrarMensaje(resultado.mensaje || 'Error al registrar.', 'error');
+    return false;
+  } catch (error) {
+    console.error(error);
+    mostrarMensaje('Error de conexión al crear el cliente.', 'error');
+    return false;
+  }
+}
+
+/**
+ * UPDATE: envía los datos al backend para actualizar un cliente existente.
+ * usuario -> JS (fetch PUT) -> backend (UPDATE con PDO preparado) -> JSON -> pantalla
+ */
+async function actualizarCliente(id, datos) {
+  try {
+    const respuesta = await fetch(`${API_URL}?id=${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      body: JSON.stringify(datos)
+    });
+
+    const resultado = await respuesta.json();
+
+    if (resultado.exito) {
+      mostrarMensaje(resultado.mensaje || 'Cliente actualizado.');
+      alternarFormulario(false);
+      return true;
+    }
+
+    if (resultado.errores) {
+      mostrarErrores(resultado.errores.porCampo || {});
+      if (resultado.errores.length) {
+        mostrarMensaje(resultado.errores[0], 'error');
+      }
+      return false;
+    }
+
+    mostrarMensaje(resultado.mensaje || 'Error al actualizar.', 'error');
+    return false;
+  } catch (error) {
+    console.error(error);
+    mostrarMensaje('Error de conexión al actualizar el cliente.', 'error');
+    return false;
+  }
+}
+
+/**
+ * DELETE: elimina un cliente tras confirmación.
+ * usuario -> confirm() -> JS (fetch DELETE) -> backend (DELETE) -> JSON -> pantalla
+ */
+async function eliminarCliente(id, nombre) {
+  if (!confirm(`¿Estás seguro de eliminar a "${nombre}"? Esta acción no se puede deshacer.`)) {
+    return;
+  }
+
+  try {
+    const respuesta = await fetch(`${API_URL}?id=${id}`, {
+      method: 'DELETE'
+    });
+
+    const resultado = await respuesta.json();
+
+    if (resultado.exito) {
+      mostrarMensaje(resultado.mensaje || 'Cliente eliminado.');
+      cargarClientes();
     } else {
-        subtituloListado.textContent = `Mostrando ${clientes.length} cliente(s) registrado(s).`;
+      mostrarMensaje(resultado.mensaje || 'No se pudo eliminar.', 'error');
     }
-
-    if (clientes.length === 0) {
-        tablaContenedor.classList.add('oculto');
-        estadoVacio.classList.remove('oculto');
-        textoEstadoVacio.textContent = termino !== ''
-            ? `No se encontraron clientes que coincidan con "${termino}".`
-            : 'Aún no hay clientes registrados. ¡Agrega el primero usando el formulario!';
-        return;
-    }
-
-    estadoVacio.classList.add('oculto');
-    tablaContenedor.classList.remove('oculto');
-
-    clientes.forEach((cliente) => {
-        const fila = document.createElement('tr');
-
-        // Celda ID
-        const tdId = document.createElement('td');
-        tdId.className = 'celda-id';
-        tdId.dataset.label = 'ID';
-        tdId.textContent = `#${cliente.id}`;
-
-        // Celda Nombre
-        const tdNombre = document.createElement('td');
-        tdNombre.className = 'celda-nombre';
-        tdNombre.dataset.label = 'Nombre';
-        tdNombre.textContent = cliente.nombre_completo;
-
-        // Celda Teléfono
-        const tdTelefono = document.createElement('td');
-        tdTelefono.dataset.label = 'Teléfono';
-        tdTelefono.textContent = cliente.telefono;
-
-        // Celda Correo
-        const tdCorreo = document.createElement('td');
-        tdCorreo.dataset.label = 'Correo';
-        tdCorreo.textContent = cliente.correo;
-
-        // Celda Fecha de registro formateada
-        const tdFecha = document.createElement('td');
-        tdFecha.dataset.label = 'Registro';
-        tdFecha.textContent = formatearFecha(cliente.fecha_registro);
-
-        // Celda Acciones (Editar / Eliminar)
-        const tdAcciones = document.createElement('td');
-        tdAcciones.dataset.label = 'Acciones';
-
-        const grupoBotones = document.createElement('div');
-        grupoBotones.className = 'grupo-acciones-tabla';
-
-        const btnEditar = document.createElement('button');
-        btnEditar.type = 'button';
-        btnEditar.className = 'btn btn-editar';
-        btnEditar.textContent = 'Editar';
-        btnEditar.addEventListener('click', () => activarModoEdicion(cliente));
-
-        const btnEliminar = document.createElement('button');
-        btnEliminar.type = 'button';
-        btnEliminar.className = 'btn btn-eliminar';
-        btnEliminar.textContent = 'Eliminar';
-        btnEliminar.addEventListener('click', () => abrirModalEliminar(cliente));
-
-        grupoBotones.appendChild(btnEditar);
-        grupoBotones.appendChild(btnEliminar);
-        tdAcciones.appendChild(grupoBotones);
-
-        fila.appendChild(tdId);
-        fila.appendChild(tdNombre);
-        fila.appendChild(tdTelefono);
-        fila.appendChild(tdCorreo);
-        fila.appendChild(tdFecha);
-        fila.appendChild(tdAcciones);
-
-        cuerpoTabla.appendChild(fila);
-    });
+  } catch (error) {
+    console.error(error);
+    mostrarMensaje('Error de conexión al eliminar el cliente.', 'error');
+  }
 }
+
+/* ---------- Interacción con el formulario ---------- */
 
 /**
  * Carga los datos de un cliente en el formulario para editarlo.
- *
- * @param {Object} cliente Objeto cliente seleccionado.
  */
-function activarModoEdicion(cliente) {
-    limpiarErroresCampos();
-    ocultarAlerta();
+function cargarClienteParaEdicion(cliente) {
+  clienteId.value = cliente.id;
+  document.getElementById('nombre').value = cliente.nombre_completo;
+  document.getElementById('telefono').value = cliente.telefono;
+  document.getElementById('correo').value = cliente.correo;
 
-    inputId.value = String(cliente.id);
-    inputNombre.value = cliente.nombre_completo;
-    inputTelefono.value = cliente.telefono;
-    inputCorreo.value = cliente.correo;
-
-    tituloFormulario.textContent = 'Editar cliente';
-    badgeModo.classList.remove('oculto');
-    btnGuardar.textContent = 'Actualizar cliente';
-    btnCancelarEdicion.classList.remove('oculto');
-
-    // En móvil, desplazamos suavemente hacia el formulario para que el usuario lo vea
-    formulario.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    inputNombre.focus();
+  alternarFormulario(true, true);
+  document.getElementById('nombre').focus();
 }
 
-/**
- * Restaura el formulario al modo normal de registro.
- */
-function salirModoEdicion() {
-    limpiarFormulario();
-    limpiarErroresCampos();
+/* ---------- Escucha de eventos ---------- */
 
-    inputId.value = '';
-    tituloFormulario.textContent = 'Registrar nuevo cliente';
-    badgeModo.classList.add('oculto');
-    btnGuardar.textContent = 'Registrar cliente';
-    btnCancelarEdicion.classList.add('oculto');
-}
+document.addEventListener('DOMContentLoaded', () => {
+  // Cargar lista al iniciar
+  cargarClientes();
 
-function limpiarFormulario() {
-    formulario.reset();
-    if (inputId.value !== '') {
-        // Si estaba editando, el botón "Limpiar" vacía los inputs sin perder el modo edición
-        inputNombre.value = '';
-        inputTelefono.value = '';
-        inputCorreo.value = '';
-    }
-}
-
-function abrirModalEliminar(cliente) {
-    idPendienteEliminar = Number(cliente.id);
-    modalNombreCliente.textContent = cliente.nombre_completo;
-    modalCorreoCliente.textContent = cliente.correo;
-    modalEliminar.classList.remove('oculto');
-    btnModalCancelar.focus();
-}
-
-function cerrarModalEliminar() {
-    idPendienteEliminar = null;
-    modalEliminar.classList.add('oculto');
-}
-
-function mostrarCarga(visible) {
-    estadoCarga.classList.toggle('oculto', !visible);
-    if (visible) {
-        estadoVacio.classList.add('oculto');
-    }
-}
-
-function establecerEstadoGuardando(guardando, esEdicion) {
-    btnGuardar.disabled = guardando;
-    if (guardando) {
-        btnGuardar.textContent = esEdicion ? 'Actualizando...' : 'Guardando...';
+  // Abrir / cerrar formulario
+  btnAbrirFormulario.addEventListener('click', () => {
+    if (modoEdicion || formularioSeccion.classList.contains('formulario-oculto')) {
+      alternarFormulario(true, false);
     } else {
-        btnGuardar.textContent = esEdicion ? 'Actualizar cliente' : 'Registrar cliente';
+      alternarFormulario(false);
     }
-}
+  });
 
-/**
- * Muestra el banner superior con un mensaje de éxito o error.
- *
- * @param {'exito'|'error'} tipo Tipo de alerta.
- * @param {string} mensaje Texto a mostrar al usuario.
- */
-function mostrarAlerta(tipo, mensaje) {
-    clearTimeout(temporizadorAlerta);
+  btnCancelar.addEventListener('click', () => alternarFormulario(false));
 
-    alertaGlobal.classList.remove('oculto', 'alerta-exito', 'alerta-error');
-    alertaGlobal.classList.add(tipo === 'exito' ? 'alerta-exito' : 'alerta-error');
-    alertaIcono.textContent = tipo === 'exito' ? '✓' : '!';
-    alertaMensaje.textContent = mensaje;
-
-    // Ocultar automáticamente las alertas de éxito después de 5 segundos
-    if (tipo === 'exito') {
-        temporizadorAlerta = setTimeout(ocultarAlerta, 5000);
-    }
-}
-
-function ocultarAlerta() {
-    alertaGlobal.classList.add('oculto');
-}
-
-/**
- * Convierte la fecha SQL ("2026-11-20 10:20:00") a un formato legible en español.
- *
- * @param {string} fechaSql Fecha devuelta por MySQL.
- * @returns {string}
- */
-function formatearFecha(fechaSql) {
-    if (!fechaSql) {
-        return '-';
-    }
-
-    // Reemplazar espacio por 'T' para compatibilidad estándar con Date en todos los navegadores
-    const fecha = new Date(fechaSql.replace(' ', 'T'));
-    if (Number.isNaN(fecha.getTime())) {
-        return fechaSql;
-    }
-
-    return fecha.toLocaleDateString('es-CO', {
-        year: 'numeric',
-        month: 'short',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
+  // Búsqueda en tiempo real (al soltar tecla)
+  if (inputBuscar) {
+    inputBuscar.addEventListener('input', () => {
+      clearTimeout(window.temporizadorBusqueda);
+      window.temporizadorBusqueda = setTimeout(() => {
+        cargarClientes();
+      }, 400);
     });
+  }
+
+  // Envío del formulario (CREATE o UPDATE)
+  formCliente.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    limpiarErrores();
+
+    const datos = {
+      nombre_completo: document.getElementById('nombre').value.trim(),
+      telefono: document.getElementById('telefono').value.trim(),
+      correo: document.getElementById('correo').value.trim()
+    };
+
+    // Validación frontend
+    const validacion = validarCliente(datos);
+    if (!validacion.valido) {
+      mostrarErrores(validacion.porCampo);
+      mostrarMensaje('Corrige los errores en los campos resaltados.', 'error');
+      return;
+    }
+
+    const btnGuardar = document.getElementById('btnGuardar');
+    const textoOriginal = btnGuardar.textContent;
+    btnGuardar.disabled = true;
+    btnGuardar.textContent = 'Guardando...';
+
+    try {
+      if (modoEdicion && clienteId.value) {
+        await actualizarCliente(clienteId.value, datos);
+      } else {
+        await crearCliente(datos);
+      }
+    } finally {
+      btnGuardar.disabled = false;
+      btnGuardar.textContent = textoOriginal;
+    }
+  });
+
+  // Año dinámico en el footer
+  const anio = document.getElementById('anio');
+  if (anio) anio.textContent = new Date().getFullYear();
+});
+
+/**
+ * Escapa HTML para evitar XSS al insertar datos del backend en el DOM.
+ */
+function escapeHtml(texto) {
+  const div = document.createElement('div');
+  div.textContent = texto;
+  return div.innerHTML;
 }

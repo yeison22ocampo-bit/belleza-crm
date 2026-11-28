@@ -1,0 +1,467 @@
+/* ============================================================
+   Belleza CRM - Estilos
+   Diseño moderno, tonos suaves de belleza y bienestar,
+   responsive: tabla en desktop, tarjetas en móvil.
+   ============================================================ */
+
+:root {
+  --color-principal: #8e44ad;      /* violeta elegante */
+  --color-principal-oscuro: #7d3c98;
+  --color-acento: #f48fb1;         /* rosa suave */
+  --color-fondo: #fdf7fd;          /* fondo muy claro */
+  --color-superficie: #ffffff;     /* tarjetas blancas */
+  --color-texto: #4a2c3a;          /* texto oscuro suave */
+  --color-texto-suave: #7a5a70;    /* texto secundario */
+  --color-exito: #2ecc71;
+  --color-error: #e74c3c;
+  --color-borde: #e8dcec;
+  --sombra: 0 4px 12px rgba(142, 68, 173, 0.10);
+  --radio: 12px;
+  --transicion: 0.3s ease;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  background: var(--color-fondo);
+  color: var(--color-texto);
+  line-height: 1.6;
+}
+
+.contenedor {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0 1.5rem;
+}
+
+/* ---------- Cabecera ---------- */
+.cabecera {
+  background: var(--color-principal);
+  color: #fff;
+  padding: 2rem 0;
+  text-align: center;
+}
+
+.logo {
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.logo span {
+  color: var(--color-acento);
+}
+
+.subtitulo {
+  margin-top: 0.5rem;
+  opacity: 0.9;
+  font-size: 1rem;
+}
+
+/* ---------- Barra de acciones ---------- */
+.barra-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+  margin: 2rem 0 1.5rem;
+}
+
+.buscador {
+  flex: 1 1 250px;
+  position: relative;
+}
+
+.buscador input {
+  width: 100%;
+  padding: 0.75rem 1rem 0.75rem 2.75rem;
+  border: 2px solid var(--color-borde);
+  border-radius: var(--radio);
+  font-size: 0.95rem;
+  transition: border-color var(--transicion), box-shadow var(--transicion);
+}
+
+.buscador input:focus {
+  outline: none;
+  border-color: var(--color-principal);
+  box-shadow: 0 0 0 3px rgba(142, 68, 173, 0.15);
+}
+
+.btn-agregar {
+  background: var(--color-principal);
+  color: #fff;
+  border: none;
+  padding: 0.75rem 1.5rem;
+  border-radius: var(--radio);
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  transition: background var(--transicion), transform var(--transicion);
+}
+
+.btn-agregar:hover {
+  background: var(--color-principal-oscuro);
+  transform: translateY(-2px);
+}
+
+.btn-agregar:active {
+  transform: translateY(0);
+}
+
+.icono {
+  font-weight: 700;
+}
+
+/* ---------- Tarjetas genéricas ---------- */
+.tarjeta {
+  background: var(--color-superficie);
+  border-radius: var(--radio);
+  padding: 1.75rem;
+  margin-bottom: 2rem;
+  box-shadow: var(--sombra);
+  border: 1px solid var(--color-borde);
+}
+
+.tarjeta h2 {
+  margin-bottom: 1.25rem;
+  color: var(--color-principal);
+  font-size: 1.4rem;
+}
+
+/* ---------- Formulario ---------- */
+.formulario-oculto {
+  display: none;
+}
+
+.campo {
+  margin-bottom: 1.1rem;
+}
+
+.campo label {
+  display: block;
+  margin-bottom: 0.4rem;
+  font-weight: 600;
+  font-size: 0.95rem;
+  color: var(--color-texto-suave);
+}
+
+.requerido {
+  color: var(--color-error);
+}
+
+.campo input {
+  width: 100%;
+  padding: 0.7rem 0.9rem;
+  border: 2px solid var(--color-borde);
+  border-radius: 8px;
+  font-size: 1rem;
+  transition: border-color var(--transicion), box-shadow var(--transicion);
+}
+
+.campo input:focus {
+  outline: none;
+  border-color: var(--color-principal);
+  box-shadow: 0 0 0 3px rgba(142, 68, 173, 0.15);
+}
+
+.campo input.invalido {
+  border-color: var(--color-error);
+}
+
+.error-campo {
+  display: block;
+  margin-top: 0.35rem;
+  font-size: 0.85rem;
+  color: var(--color-error);
+  min-height: 1.2em;
+}
+
+.acciones-formulario {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: flex-end;
+  margin-top: 1.5rem;
+}
+
+.btn-secundario {
+  background: transparent;
+  color: var(--color-texto-suave);
+  border: 2px solid var(--color-borde);
+  padding: 0.7rem 1.4rem;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transicion);
+}
+
+.btn-secundario:hover {
+  border-color: var(--color-principal);
+  color: var(--color-principal);
+}
+
+.btn-guardar {
+  background: var(--color-principal);
+  color: #fff;
+  border: none;
+  padding: 0.7rem 1.6rem;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--transicion), transform var(--transicion);
+}
+
+.btn-guardar:hover {
+  background: var(--color-principal-oscuro);
+  transform: translateY(-2px);
+}
+
+/* ---------- Mensajes ---------- */
+.area-mensajes {
+  margin-bottom: 1rem;
+}
+
+.mensaje {
+  padding: 1rem 1.25rem;
+  border-radius: 8px;
+  margin-bottom: 0.75rem;
+  font-size: 0.95rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  animation: aparecer 0.3s ease;
+}
+
+.mensaje.exito {
+  background: #e9f7ec;
+  color: #1e7e34;
+  border: 1px solid #b9e4c9;
+}
+
+.mensaje.error {
+  background: #fdecea;
+  color: #c0392b;
+  border: 1px solid #f5b7b1;
+}
+
+@keyframes aparecer {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ---------- Tabla (desktop) ---------- */
+.tabla-clientes {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.tabla-clientes th,
+.tabla-clientes td {
+  padding: 0.9rem 1rem;
+  text-align: left;
+  border-bottom: 1px solid var(--color-borde);
+}
+
+.tabla-clientes th {
+  background: #f4eef5;
+  font-weight: 700;
+  color: var(--color-principal);
+  font-size: 0.9rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.tabla-clientes tr:last-child td {
+  border-bottom: none;
+}
+
+.tabla-clientes tr:hover td {
+  background: #fbf6fc;
+}
+
+.acciones-tabla {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.btn-editar,
+.btn-eliminar {
+  padding: 0.45rem 0.8rem;
+  border: none;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity var(--transicion);
+}
+
+.btn-editar {
+  background: var(--color-principal);
+  color: #fff;
+}
+
+.btn-editar:hover {
+  opacity: 0.9;
+}
+
+.btn-eliminar {
+  background: var(--color-error);
+  color: #fff;
+}
+
+.btn-eliminar:hover {
+  opacity: 0.9;
+}
+
+/* ---------- Tarjetas (móvil) ---------- */
+.cliente-tarjeta {
+  background: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio);
+  padding: 1.25rem;
+  margin-bottom: 1rem;
+  box-shadow: var(--sombra);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 1rem;
+  align-items: start;
+}
+
+.cliente-info h3 {
+  margin: 0 0 0.4rem;
+  font-size: 1.1rem;
+  color: var(--color-principal);
+}
+
+.cliente-info p {
+  margin: 0.2rem 0;
+  font-size: 0.95rem;
+  color: var(--color-texto-suave);
+}
+
+.cliente-fecha {
+  font-size: 0.8rem;
+  color: var(--color-texto-suave);
+  margin-top: 0.5rem;
+}
+
+.acciones-tarjeta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  align-items: flex-end;
+}
+
+/* ---------- Texto vacío ---------- */
+.texto-vacio {
+  text-align: center;
+  color: var(--color-texto-suave);
+  padding: 2rem;
+  font-size: 1rem;
+}
+
+.oculto {
+  display: none !important;
+}
+
+/* ---------- Footer ---------- */
+.pie {
+  background: var(--color-principal);
+  color: #fff;
+  text-align: center;
+  padding: 1.5rem 0;
+  margin-top: 2rem;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 768px) {
+  .barra-acciones {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .buscador input {
+    padding-left: 1rem;
+  }
+
+  .tabla-clientes,
+  .tabla-clientes thead,
+  .tabla-clientes tbody,
+  .tabla-clientes tr,
+  .tabla-clientes th,
+  .tabla-clientes td {
+    display: block;
+    width: 100%;
+  }
+
+  .tabla-clientes thead tr {
+    position: absolute;
+    top: -9999px;
+    left: -9999px;
+  }
+
+  .tabla-clientes tr {
+    margin-bottom: 1.2rem;
+    border: 1px solid var(--color-borde);
+    border-radius: var(--radio);
+    overflow: hidden;
+  }
+
+  .tabla-clientes td {
+    border: none;
+    position: relative;
+    padding-left: 50%;
+  }
+
+  .tabla-clientes td::before {
+    content: attr(data-label);
+    position: absolute;
+    left: 1rem;
+    top: 50%;
+    transform: translateY(-50%);
+    font-weight: 700;
+    color: var(--color-principal);
+    font-size: 0.85rem;
+  }
+
+  .acciones-tabla {
+    justify-content: flex-end;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--color-borde);
+  }
+
+  .acciones-tarjeta {
+    flex-direction: row;
+    justify-content: flex-end;
+  }
+}
+
+@media (max-width: 480px) {
+  .contenedor {
+    padding: 0 1rem;
+  }
+
+  .acciones-formulario {
+    flex-direction: column;
+  }
+
+  .btn-secundario,
+  .btn-guardar {
+    width: 100%;
+    text-align: center;
+  }
+}
